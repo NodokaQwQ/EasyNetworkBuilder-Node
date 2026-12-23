@@ -1,0 +1,24 @@
+__debug*
+/node
+/node.exe
+agent.json
+.vscode/
+lite-agent.exe
+lite-agent
+.lite-agent.exe.old
+Lite-agent.exe
+Lite-agent
+.Lite-agent.exe.old
+komari-agent.exe
+komari-agent
+.komari-agent.exe.old
+build/
+auto-discovery.json
+net_static.json
+config.json
+
+# Cursor editor rules stay on this machine.
+.cursor/
+
+__pycache__/
+*.pyc
