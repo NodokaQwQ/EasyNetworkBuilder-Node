@@ -68,7 +68,7 @@ jobs:
             # macOS binaries typically do not have a file extension
             true
           fi
-          go build -tags with_quic,with_utls -trimpath -ldflags="-s -w -X github.com/NodokaQwQ/EasyNetworkBuilder/node/update.CurrentVersion=${INTERNAL_VERSION} -X github.com/NodokaQwQ/EasyNetworkBuilder/node/update.Repo=${{ github.repository }}" -o "$BINARY_NAME"
+          go build -tags with_quic,with_utls -trimpath -ldflags="-s -w -X github.com/NodokaQwQ/EasyNetworkBuilder-Node/update.CurrentVersion=${INTERNAL_VERSION} -X github.com/NodokaQwQ/EasyNetworkBuilder-Node/update.Repo=${{ github.repository }}" -o "$BINARY_NAME"
 
       - name: Upload binary to release
         env:

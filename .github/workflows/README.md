@@ -26,7 +26,7 @@ Release and snapshot assets use `Lite-Plus-agent-${GOOS}-${GOARCH}`; Windows add
 Builds embed the version and update repository:
 
 ```sh
--ldflags="-s -w -X github.com/NodokaQwQ/EasyNetworkBuilder/node/update.CurrentVersion=${VERSION}+${GITHUB_SHA::7} -X github.com/NodokaQwQ/EasyNetworkBuilder/node/update.Repo=${GITHUB_REPOSITORY}"
+-ldflags="-s -w -X github.com/NodokaQwQ/EasyNetworkBuilder-Node/update.CurrentVersion=${VERSION}+${GITHUB_SHA::7} -X github.com/NodokaQwQ/EasyNetworkBuilder-Node/update.Repo=${GITHUB_REPOSITORY}"
 ```
 
 Stable binary versions use semver build metadata for the seven-character commit

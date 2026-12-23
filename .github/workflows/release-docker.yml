@@ -53,7 +53,7 @@ jobs:
         run: |
           VERSION="${RELEASE_VERSION}"
           INTERNAL_VERSION="${VERSION}+${GITHUB_SHA::7}"
-          LDFLAGS="-s -w -X github.com/NodokaQwQ/EasyNetworkBuilder/node/update.CurrentVersion=${INTERNAL_VERSION} -X github.com/NodokaQwQ/EasyNetworkBuilder/node/update.Repo=${{ github.repository }}"
+          LDFLAGS="-s -w -X github.com/NodokaQwQ/EasyNetworkBuilder-Node/update.CurrentVersion=${INTERNAL_VERSION} -X github.com/NodokaQwQ/EasyNetworkBuilder-Node/update.Repo=${{ github.repository }}"
 
           echo "Building for linux/amd64..."
           GOARCH=amd64 go build -tags with_quic,with_utls -trimpath -ldflags="$LDFLAGS" -o Lite-Plus-agent-linux-amd64
