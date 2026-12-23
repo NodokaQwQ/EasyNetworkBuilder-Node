@@ -9,6 +9,18 @@ on:
         description: Existing stable release tag to build
         required: true
         type: string
+      from_versions:
+        description: Comma-separated Node versions this release can upgrade from
+        required: true
+        type: string
+      min_head:
+        description: Minimum compatible Head version
+        required: true
+        type: string
+      notes:
+        description: Catalog notes for a manual release
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -26,6 +38,14 @@ jobs:
     permissions:
       contents: read
       packages: write
+
+    outputs:
+      version: ${{ steps.release-metadata.outputs.version }}
+      hash: ${{ steps.release-metadata.outputs.hash }}
+      from_versions: ${{ steps.release-metadata.outputs.from_versions }}
+      min_head: ${{ steps.release-metadata.outputs.min_head }}
+      notes: ${{ steps.release-metadata.outputs.notes }}
+      digest: ${{ steps.build.outputs.digest }}
 
     steps:
       - name: Checkout repository
@@ -46,12 +66,48 @@ jobs:
           test "$(go env GOVERSION)" = "go1.27.3"
           echo "GOTOOLCHAIN=local" >> "$GITHUB_ENV"
 
+      - name: Read release metadata
+        id: release-metadata
+        env:
+          EVENT_PATH: ${{ github.event_path }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_FROM_VERSIONS: ${{ inputs.from_versions }}
+          INPUT_MIN_HEAD: ${{ inputs.min_head }}
+          INPUT_NOTES: ${{ inputs.notes }}
+          SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          event = json.load(open(os.environ["EVENT_PATH"], encoding="utf-8"))
+          release = event.get("release") or {}
+          body = release.get("body") or ""
+          def marker(name, fallback=""):
+              match = re.search(r"(?im)^\s*" + re.escape(name) + r"\s*:\s*(.+?)\s*$", body)
+              return match.group(1).strip() if match else fallback
+          version = (release.get("tag_name") or os.environ.get("INPUT_TAG", "")).removeprefix("node-v")
+          from_versions = os.environ.get("INPUT_FROM_VERSIONS") or marker("from_versions")
+          min_head = os.environ.get("INPUT_MIN_HEAD") or marker("min_head")
+          notes = os.environ.get("INPUT_NOTES") or body
+          if not version or not from_versions or not min_head:
+              raise SystemExit("release metadata requires version, from_versions and min_head")
+          outputs = {
+              "version": version,
+              "hash": os.environ["SHA"][:7],
+              "from_versions": from_versions,
+              "min_head": min_head,
+              "notes": notes,
+          }
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              for key, value in outputs.items():
+                  output.write(f"{key}<<ENB_OUTPUT\n{value}\nENB_OUTPUT\n")
+          PY
+
       - name: Build static binaries for multi-arch
         env:
           GOOS: linux
           CGO_ENABLED: 0
         run: |
-          VERSION="${RELEASE_VERSION}"
+          VERSION="${{ steps.release-metadata.outputs.version }}"
           INTERNAL_VERSION="${VERSION}+${GITHUB_SHA::7}"
           LDFLAGS="-s -w -X github.com/NodokaQwQ/EasyNetworkBuilder-Node/update.CurrentVersion=${INTERNAL_VERSION} -X github.com/NodokaQwQ/EasyNetworkBuilder-Node/update.Repo=${{ github.repository }}"
 
@@ -74,20 +130,84 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: Extract metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          images: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+            docker.io/nodokaqwq/enb-node
           tags: |
-            type=raw,value=${{ env.RELEASE_VERSION }}
+            type=raw,value=${{ steps.release-metadata.outputs.version }}
+            type=raw,value=node-v${{ steps.release-metadata.outputs.version }}
             type=raw,value=latest
 
       - name: Build and push Docker image
+        id: build
         uses: docker/build-push-action@v5
         with:
           context: .
           push: true
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            ENB_VERSION=${{ steps.release-metadata.outputs.version }}
+            ENB_REVISION=${{ steps.release-metadata.outputs.hash }}
+
+  sync-head-catalog:
+    needs: build-and-push-multi-arch
+    if: ${{ needs.build-and-push-multi-arch.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Node repository
+        uses: actions/checkout@v4
+
+      - name: Checkout Head catalog
+        uses: actions/checkout@v4
+        with:
+          repository: NodokaQwQ/EasyNetworkBuilder
+          token: ${{ secrets.ENB_HEAD_REPO_TOKEN }}
+          path: head-repository
+
+      - name: Update Head-owned Node catalog
+        env:
+          VERSION: ${{ needs.build-and-push-multi-arch.outputs.version }}
+          HASH: ${{ needs.build-and-push-multi-arch.outputs.hash }}
+          DIGEST: ${{ needs.build-and-push-multi-arch.outputs.digest }}
+          FROM_VERSIONS: ${{ needs.build-and-push-multi-arch.outputs.from_versions }}
+          MIN_HEAD: ${{ needs.build-and-push-multi-arch.outputs.min_head }}
+          NOTES: ${{ needs.build-and-push-multi-arch.outputs.notes }}
+        run: |
+          python3 scripts/sync_head_catalog.py \
+            --catalog head-repository/releases/node-stable.json \
+            --version "$VERSION" \
+            --hash "$HASH" \
+            --digest "$DIGEST" \
+            --from-versions "$FROM_VERSIONS" \
+            --min-head "$MIN_HEAD" \
+            --published-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --notes "$NOTES"
+
+      - name: Commit catalog update to Head
+        working-directory: head-repository
+        env:
+          VERSION: ${{ needs.build-and-push-multi-arch.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- releases/node-stable.json; then
+            echo "Node ${VERSION} is already synchronized"
+            exit 0
+          fi
+          git add releases/node-stable.json
+          git commit -m "release(node): publish Node ${VERSION} catalog entry"
+          git push origin HEAD:master

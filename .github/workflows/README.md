@@ -13,7 +13,7 @@ The reference below describes the imported workflows for maintenance and upstrea
 | `build.yml` | Push to `main` | CI artifacts for the pushed commit |
 | `snapshot.yml` | Manual dispatch | Snapshot prerelease and mutable `snapshot` image |
 | `release.yml` | Published stable release | Platform binary assets |
-| `release-docker.yml` | Published stable release or manual dispatch | Stable Docker tags |
+| `release-docker.yml` | Published stable release or manual dispatch | Stable Docker tags and Head catalog sync |
 | `generate-release-notes.yml` | Published stable release or manual dispatch | Release notes |
 | `follow-lite-agent.yml` | Hourly or manual dispatch | Merge an upstream stable tag and publish a Plus-agent patch |
 
@@ -79,12 +79,26 @@ Its stable-release guard is:
 if: ${{ !github.event.release.prerelease }}
 ```
 
-`release-docker.yml` builds Linux amd64/arm64 images and publishes the release tag
+`release-docker.yml` builds a Linux/amd64 image and publishes the release tag
 and `latest` on stable release events. It also accepts manual dispatch:
 
 ```yaml
 if: ${{ github.event_name == 'workflow_dispatch' || !github.event.release.prerelease }}
 ```
+
+The Docker workflow publishes `docker.io/nodokaqwq/enb-node` and then commits the
+immutable digest to the Head repository's `releases/node-stable.json`. Stable
+release notes must contain:
+
+```text
+from_versions: 0.4.0,0.2.21
+min_head: 0.4.2
+```
+
+Configure `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, and
+`ENB_HEAD_REPO_TOKEN` secrets. The last token needs contents write access to
+`NodokaQwQ/EasyNetworkBuilder`; without it the image release succeeds but the
+catalog synchronization fails visibly.
 
 `generate-release-notes.yml` uses the same event guard and can generate notes for
 a selected tag. Snapshot prereleases keep their generated snapshot notes.

@@ -21,8 +21,24 @@ relicense third-party code.
 
 ```sh
 go test ./...
-go build -tags with_quic,with_utls ./
-docker build -f deploy/Node.Dockerfile --build-arg ENB_VERSION=0.4.0 .
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags with_quic,with_utls -o Lite-Plus-agent-linux-amd64 ./
+docker build --build-arg ENB_VERSION=0.4.0 --build-arg ENB_REVISION=local .
 ```
 
-Published images are immutable digest-pinned entries in `releases/node-stable.json`.
+Published images are immutable digest-pinned entries in the Head-owned
+`EasyNetworkBuilder/releases/node-stable.json`. This repository intentionally
+does not keep a second Node version tree; the stable release workflow updates
+the Head catalog after publishing the Docker image.
+
+## Stable Release Metadata
+
+The published GitHub Release body must include explicit migration metadata:
+
+```text
+from_versions: 0.4.0,0.2.21
+min_head: 0.4.2
+```
+
+The Head catalog is the only authoritative Node version tree. Configure the
+`ENB_HEAD_REPO_TOKEN` secret with contents write access to the Head repository;
+the release workflow uses it only to commit the new immutable catalog entry.
