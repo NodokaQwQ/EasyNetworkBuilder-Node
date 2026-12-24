@@ -79,8 +79,9 @@ Its stable-release guard is:
 if: ${{ !github.event.release.prerelease }}
 ```
 
-`release-docker.yml` builds a Linux/amd64 image and publishes the release tag
-and `latest` on stable release events. It also accepts manual dispatch:
+`release-docker.yml` builds a Linux/amd64 image and publishes the immutable
+release tag on stable release events. It also accepts manual dispatch and never
+moves the `latest` tag:
 
 ```yaml
 if: ${{ github.event_name == 'workflow_dispatch' || !github.event.release.prerelease }}
@@ -91,8 +92,8 @@ immutable digest to the Head repository's `releases/node-stable.json`. Stable
 release notes must contain:
 
 ```text
-from_versions: 0.4.0,0.2.21
-min_head: 0.4.2
+from_versions: 0.4.2
+min_head: 0.4.3
 ```
 
 Configure `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, and
