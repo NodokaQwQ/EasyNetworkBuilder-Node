@@ -120,7 +120,7 @@ jobs:
                       'io.enb.node.line': 'gpl', 'io.enb.release.channel': 'stable'}
           assert all(labels.get(k) == v for k, v in expected.items()), 'image labels mismatch'
           PY
-          test "$(docker run --rm --network none "$target" --version)" = "node version $NODE_VERSION+$NODE_REVISION"
+          test "$(docker run --rm --network none "$target" --version)" = "node version $NODE_VERSION"
 
       - name: Push new immutable version only
         if: steps.remote.outputs.exists == 'false'

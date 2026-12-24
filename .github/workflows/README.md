@@ -26,13 +26,13 @@ Release and snapshot assets use `Lite-Plus-agent-${GOOS}-${GOARCH}`; Windows add
 Builds embed the version and update repository:
 
 ```sh
--ldflags="-s -w -X github.com/NodokaQwQ/EasyNetworkBuilder-Node/update.CurrentVersion=${VERSION}+${GITHUB_SHA::7} -X github.com/NodokaQwQ/EasyNetworkBuilder-Node/update.Repo=${GITHUB_REPOSITORY}"
+-ldflags="-s -w -X github.com/NodokaQwQ/EasyNetworkBuilder-Node/update.CurrentVersion=${VERSION} -X github.com/NodokaQwQ/EasyNetworkBuilder-Node/update.Repo=${GITHUB_REPOSITORY}"
 ```
 
-Stable binary versions use semver build metadata for the seven-character commit
-identifier, such as `2.1.61+be3daa4`. Version comparison ignores that metadata.
-`update.CurrentVersion` supplies the update check and reported version;
-`update.Repo` selects the release repository.
+Stable binary versions use the numeric release version. The commit identifier
+remains in the OCI revision label and Head release catalog. Snapshot builds may
+use their timestamp version. `update.CurrentVersion` supplies the update check
+and reported version. `update.Repo` selects the release repository.
 
 The imported workflows pin Go `1.27.3`, verify `go env GOVERSION` and set
 `GOTOOLCHAIN=local`. The module requires Go `1.27` for Xray. Keep the toolchain
@@ -92,7 +92,7 @@ immutable digest to the Head repository's `releases/node-stable.json`. Stable
 release notes must contain:
 
 ```text
-from_versions: 0.4.2
+from_versions: 0.4.2,0.4.2+86e8a989d57bd1c80b57498e7b51e28cc71086a7,0.4.3,0.4.3+068bf45dae8d88a7370c0374a56523fe76f8f44e
 min_head: 0.4.3
 ```
 

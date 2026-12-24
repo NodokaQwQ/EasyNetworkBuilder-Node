@@ -70,7 +70,7 @@ jobs:
           CGO_ENABLED: 0
           VERSION: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          INTERNAL_VERSION="${NODE_VERSION}+${NODE_REVISION}"
+          INTERNAL_VERSION="${NODE_VERSION}"
           BINARY_NAME=Lite-Plus-agent-${{ matrix.goos }}-${{ matrix.goarch }}
           if [ "${{ matrix.goos }}" = "windows" ]; then
             BINARY_NAME=${BINARY_NAME}.exe
