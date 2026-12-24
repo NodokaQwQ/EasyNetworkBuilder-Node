@@ -22,7 +22,7 @@ relicense third-party code.
 ```sh
 go test ./...
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags with_quic,with_utls -o Lite-Plus-agent-linux-amd64 ./
-docker build --build-arg ENB_VERSION=0.4.4 --build-arg ENB_REVISION=local .
+docker build --build-arg ENB_VERSION=0.4.5 --build-arg ENB_REVISION=local .
 ```
 
 Published images are immutable digest-pinned entries in the Head-owned
@@ -35,7 +35,7 @@ the Head catalog after publishing the Docker image.
 The published GitHub Release body must include explicit migration metadata:
 
 ```text
-from_versions: 0.4.2,0.4.2+86e8a989d57bd1c80b57498e7b51e28cc71086a7,0.4.3,0.4.3+068bf45dae8d88a7370c0374a56523fe76f8f44e
+from_versions: 0.4.2,0.4.2+86e8a989d57bd1c80b57498e7b51e28cc71086a7,0.4.3,0.4.3+068bf45dae8d88a7370c0374a56523fe76f8f44e,0.4.4,0.4.4+23ff546b4fff82dcafc446e00a70b2680df4020f
 min_head: 0.4.3
 ```
 

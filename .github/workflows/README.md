@@ -92,7 +92,7 @@ immutable digest to the Head repository's `releases/node-stable.json`. Stable
 release notes must contain:
 
 ```text
-from_versions: 0.4.2,0.4.2+86e8a989d57bd1c80b57498e7b51e28cc71086a7,0.4.3,0.4.3+068bf45dae8d88a7370c0374a56523fe76f8f44e
+from_versions: 0.4.2,0.4.2+86e8a989d57bd1c80b57498e7b51e28cc71086a7,0.4.3,0.4.3+068bf45dae8d88a7370c0374a56523fe76f8f44e,0.4.4,0.4.4+23ff546b4fff82dcafc446e00a70b2680df4020f
 min_head: 0.4.3
 ```
 
