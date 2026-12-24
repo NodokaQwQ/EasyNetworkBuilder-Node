@@ -74,7 +74,7 @@ jobs:
           set -euo pipefail
           if docker buildx imagetools inspect --raw "$IMAGE:node-v$NODE_VERSION" > manifest.json 2> registry-error.txt; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-          elif grep -qi 'manifest unknown\|manifest_unknown' registry-error.txt; then
+          elif grep -qi 'manifest unknown\|manifest_unknown\|not found\|name unknown' registry-error.txt; then
             echo "exists=false" >> "$GITHUB_OUTPUT"
           else
             cat registry-error.txt >&2
