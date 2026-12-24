@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 
 	unit "github.com/NodokaQwQ/EasyNetworkBuilder-Node/monitoring/unit"
 	"github.com/NodokaQwQ/EasyNetworkBuilder-Node/runtimeconfig"
@@ -68,16 +69,29 @@ type gpuDeviceReport struct {
 	Temperature uint64  `json:"temperature"`
 }
 
+func sanitizeCPUUsage(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0.001 {
+		return 0.001
+	}
+	if v > 100 {
+		return 100
+	}
+	return v
+}
+
+func sanitizeNonNegativeFloat(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+		return 0
+	}
+	return v
+}
+
 func GenerateReport() []byte {
 	message := ""
 	data := report{}
 
 	cpu := unit.Cpu()
-	cpuUsage := cpu.CPUUsage
-	if cpuUsage <= 0.001 {
-		cpuUsage = 0.001
-	}
-	data.CPU = cpuReport{Usage: cpuUsage}
+	data.CPU = cpuReport{Usage: sanitizeCPUUsage(cpu.CPUUsage)}
 
 	ram := unit.Ram()
 	data.Ram = usageReport{Total: ram.Total, Used: ram.Used}
@@ -85,7 +99,11 @@ func GenerateReport() []byte {
 	swap := unit.Swap()
 	data.Swap = usageReport{Total: swap.Total, Used: swap.Used}
 	load := unit.Load()
-	data.Load = loadReport{Load1: load.Load1, Load5: load.Load5, Load15: load.Load15}
+	data.Load = loadReport{
+		Load1:  sanitizeNonNegativeFloat(load.Load1),
+		Load5:  sanitizeNonNegativeFloat(load.Load5),
+		Load15: sanitizeNonNegativeFloat(load.Load15),
+	}
 
 	disk := unit.Disk()
 	data.Disk = usageReport{Total: disk.Total, Used: disk.Used}

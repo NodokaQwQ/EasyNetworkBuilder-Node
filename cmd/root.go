@@ -89,10 +89,10 @@ var RootCmd = &cobra.Command{
 			os.Exit(0)
 		}()
 
+		if _, err := os.Stat("/.enb-node-container"); err == nil {
+			netstatic.SaveFilePath = "/app/nodemgt/net_static.json"
+		}
 		if flags.MonthRotate != 0 {
-			if _, err := os.Stat("/.enb-node-container"); err == nil {
-				netstatic.SaveFilePath = "/app/nodemgt/net_static.json"
-			}
 			err := netstatic.StartOrContinue()
 			if err != nil {
 				log.Println("Failed to start netstatic monitoring:", err)

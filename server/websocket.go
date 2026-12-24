@@ -77,7 +77,12 @@ func advertiseV2PullCapabilities(conn *ws.SafeConn) error {
 	if conn == nil {
 		return nil
 	}
-	return conn.WriteMessage(websocket.TextMessage, v2PullPayload(snapshotV2AckEventIDs()))
+	ackIDs := snapshotV2AckEventIDs()
+	if err := conn.WriteMessage(websocket.TextMessage, v2PullPayload(ackIDs)); err != nil {
+		return err
+	}
+	clearV2AckEventIDs(ackIDs)
+	return nil
 }
 
 type agentWebSocketSession struct {
@@ -334,6 +339,14 @@ func addV2AckEventID(id string) {
 	}
 	v2AckMu.Lock()
 	defer v2AckMu.Unlock()
+	for _, existing := range v2AckEventIDs {
+		if existing == id {
+			return
+		}
+	}
+	if len(v2AckEventIDs) >= v2SeenEventLimit {
+		v2AckEventIDs = v2AckEventIDs[1:]
+	}
 	v2AckEventIDs = append(v2AckEventIDs, id)
 }
 
@@ -562,7 +575,11 @@ func processV2Event(conn *ws.SafeConn, method string, params interface{}, eventI
 		return processRuntimeConfig(p, eventID)
 	case v2.MethodNodemgtControl:
 		if nodemgtrt := nodemgtRuntimeHandle(); nodemgtrt != nil {
-			return nodemgtrt(params, eventID)
+			if enqueueNodemgtControl(nodemgtrt, params, eventID) {
+				return true
+			}
+			forgetV2Event(eventID)
+			return false
 		}
 		forgetV2Event(eventID)
 		log.Printf("nodemgt.control received before runtime start")

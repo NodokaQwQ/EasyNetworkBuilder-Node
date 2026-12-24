@@ -231,6 +231,8 @@ func memoryReleaseInterval() time.Duration {
 	return time.Duration(n) * time.Minute
 }
 
+const minReleaseIdleBytes = 16 << 20
+
 func startMemoryRelease(interval time.Duration) {
 	if interval <= 0 {
 		return
@@ -240,7 +242,12 @@ func startMemoryRelease(interval time.Duration) {
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		for range ticker.C {
-			debug.FreeOSMemory()
+			// Avoid forcing a full STW GC pause when heap idle memory is small.
+			var ms runtime.MemStats
+			runtime.ReadMemStats(&ms)
+			if ms.HeapIdle > ms.HeapReleased && ms.HeapIdle-ms.HeapReleased >= minReleaseIdleBytes {
+				debug.FreeOSMemory()
+			}
 		}
 	}()
 }

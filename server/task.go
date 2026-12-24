@@ -715,5 +715,10 @@ func postV2RPC(payload interface{}) error {
 	if status != http.StatusOK {
 		return &httpStatusError{StatusCode: status, Status: http.StatusText(status), Body: string(respBody)}
 	}
+	if len(bytes.TrimSpace(respBody)) > 0 {
+		if _, err := parseV2Response(respBody); err != nil {
+			return err
+		}
+	}
 	return nil
 }

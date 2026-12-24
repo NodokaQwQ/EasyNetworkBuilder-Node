@@ -33,9 +33,7 @@ func processBasicInfoResponse(body []byte) error {
 	if envelope.Config == nil {
 		if envelope.RequestConfigState {
 			return tryUploadData(map[string]interface{}{
-				"month_rotate":          runtimeconfig.MonthRotateDay(),
-				"month_rotate_time":     runtimeconfig.MonthRotateTime(),
-				"month_rotate_timezone": runtimeconfig.MonthRotateTimezone(),
+				"month_rotate": runtimeconfig.MonthRotateDay(),
 			})
 		}
 		return nil

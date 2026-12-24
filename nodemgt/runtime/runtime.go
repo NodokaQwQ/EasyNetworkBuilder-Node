@@ -289,6 +289,7 @@ func (r *Runtime) HandleControl(params any, eventID string) bool {
 				"csr_pem":      csr,
 				"domain":       p.Domain,
 				"cert_id":      p.CertID,
+				"event_id":     eventID,
 			})
 			return true
 		}
@@ -555,7 +556,11 @@ func (r *Runtime) applySnapshotModeWithOpLocked(payload json.RawMessage, mode sn
 	if r.quotaDenied == nil {
 		r.quotaDenied = map[string]struct{}{}
 	}
+	activeUsers := make(map[string]struct{}, len(snap.Users))
 	for _, u := range snap.Users {
+		if u.ID != "" {
+			activeUsers[u.ID] = struct{}{}
+		}
 		effectiveMasterUsed := r.reconcileMasterUsedLocked(snap.NodeUUID, ackedOps, opID, mode, u.ID, u.UsedBytes, u.TrafficResetCycle, now)
 		expiredNow := u.Status == "expired" || (u.ExpiresAt != nil && !u.ExpiresAt.After(now))
 		spec := coreadapter.UserSpec{
@@ -626,6 +631,29 @@ func (r *Runtime) applySnapshotModeWithOpLocked(payload json.RawMessage, mode sn
 		r.quota.Configure(spec.ID, spec.QuotaBytes, spec.UsedBytes)
 	}
 	r.users = users
+	if mode == snapApplyConfig {
+		for id, st := range r.usageSync {
+			if _, ok := activeUsers[id]; !ok && (st == nil || len(st.InFlight) == 0) {
+				delete(r.usageSync, id)
+			}
+		}
+		for id := range r.denied {
+			if _, ok := activeUsers[id]; !ok {
+				delete(r.denied, id)
+			}
+		}
+		for id := range r.expiredDenied {
+			if _, ok := activeUsers[id]; !ok {
+				delete(r.expiredDenied, id)
+			}
+		}
+		for id := range r.quotaDenied {
+			if _, ok := activeUsers[id]; !ok {
+				delete(r.quotaDenied, id)
+			}
+		}
+		r.quota.Prune(activeUsers)
+	}
 	r.mu.Unlock()
 	certsByID := map[string]string{}
 	keepFiles := map[string]struct{}{}
@@ -1221,6 +1249,34 @@ func targetFingerprint(payload json.RawMessage) string {
 	return hex.EncodeToString(sum[:])
 }
 
+const maxAppliedOps = 512
+
+func pruneAppliedOps(st *opLog) {
+	if st == nil || len(st.Applied) <= maxAppliedOps {
+		return
+	}
+	cutoff := st.LatestSeq - maxAppliedOps
+	for id, seq := range st.Applied {
+		if seq <= cutoff {
+			delete(st.Applied, id)
+		}
+	}
+	for len(st.Applied) > maxAppliedOps {
+		var oldestID string
+		oldestSeq := 0
+		for id, seq := range st.Applied {
+			if oldestID == "" || seq < oldestSeq {
+				oldestID = id
+				oldestSeq = seq
+			}
+		}
+		if oldestID == "" {
+			break
+		}
+		delete(st.Applied, oldestID)
+	}
+}
+
 func (r *Runtime) noteApplied(opID string) {
 	if opID == "" {
 		return
@@ -1232,6 +1288,7 @@ func (r *Runtime) noteApplied(opID string) {
 	r.ops.LatestSeq++
 	r.ops.Applied[opID] = r.ops.LatestSeq
 	r.ops.LatestID = opID
+	pruneAppliedOps(&r.ops)
 	st := r.ops
 	r.mu.Unlock()
 	raw, _ := json.Marshal(st)
@@ -1248,6 +1305,7 @@ func (r *Runtime) loadOps() {
 		if st.Applied == nil {
 			st.Applied = map[string]int{}
 		}
+		pruneAppliedOps(&st)
 		r.ops = st
 	}
 }

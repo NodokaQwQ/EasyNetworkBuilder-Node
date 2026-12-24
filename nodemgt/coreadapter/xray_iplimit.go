@@ -739,17 +739,22 @@ func wrapHandlerWorkerProxy(h any) {
 			continue
 		}
 		field := w.FieldByName("proxy")
-		if !field.IsValid() {
+		if !field.IsValid() || !field.CanAddr() {
 			continue
 		}
-		cur, ok := reflect.NewAt(field.Type(), unsafe.Pointer(field.UnsafeAddr())).Elem().Interface().(proxy.Inbound)
+		target := reflect.NewAt(field.Type(), unsafe.Pointer(field.UnsafeAddr())).Elem()
+		cur, ok := target.Interface().(proxy.Inbound)
 		if !ok || cur == nil {
 			continue
 		}
 		if _, already := cur.(recoveringInbound); already {
 			continue
 		}
-		reflect.NewAt(field.Type(), unsafe.Pointer(field.UnsafeAddr())).Elem().Set(reflect.ValueOf(recoveringInbound{Inbound: cur}))
+		wrapped := reflect.ValueOf(recoveringInbound{Inbound: cur})
+		if !wrapped.Type().AssignableTo(target.Type()) {
+			continue
+		}
+		target.Set(wrapped)
 	}
 }
 
@@ -765,6 +770,9 @@ func patchInboundMuxDispatchers(inst *xraycore.Instance, wrap routing.Dispatcher
 }
 
 func setMuxDispatcher(h any, wrap routing.Dispatcher) {
+	if h == nil || wrap == nil {
+		return
+	}
 	v := reflect.ValueOf(h)
 	if v.Kind() == reflect.Ptr {
 		if v.IsNil() {
@@ -776,7 +784,7 @@ func setMuxDispatcher(h any, wrap routing.Dispatcher) {
 		return
 	}
 	muxField := v.FieldByName("mux")
-	if !muxField.IsValid() || muxField.Kind() != reflect.Ptr || muxField.IsNil() {
+	if !muxField.IsValid() || !muxField.CanAddr() || muxField.Kind() != reflect.Ptr || muxField.IsNil() {
 		return
 	}
 	muxVal := reflect.NewAt(muxField.Type(), unsafe.Pointer(muxField.UnsafeAddr())).Elem()
@@ -784,22 +792,37 @@ func setMuxDispatcher(h any, wrap routing.Dispatcher) {
 		return
 	}
 	srv := muxVal.Elem()
-	disp := srv.FieldByName("dispatcher")
-	if !disp.IsValid() {
+	if srv.Kind() != reflect.Struct {
 		return
 	}
-	reflect.NewAt(disp.Type(), unsafe.Pointer(disp.UnsafeAddr())).Elem().Set(reflect.ValueOf(wrap))
+	disp := srv.FieldByName("dispatcher")
+	if !disp.IsValid() || !disp.CanAddr() {
+		return
+	}
+	target := reflect.NewAt(disp.Type(), unsafe.Pointer(disp.UnsafeAddr())).Elem()
+	val := reflect.ValueOf(wrap)
+	if !val.Type().AssignableTo(target.Type()) {
+		return
+	}
+	target.Set(val)
 }
 
 func replaceXrayFeature(inst *xraycore.Instance, old, next features.Feature) {
+	if inst == nil || old == nil || next == nil {
+		return
+	}
 	v := reflect.ValueOf(inst).Elem().FieldByName("features")
-	if !v.IsValid() {
+	if !v.IsValid() || !v.CanAddr() || v.Kind() != reflect.Slice {
 		return
 	}
 	slice := reflect.NewAt(v.Type(), unsafe.Pointer(v.UnsafeAddr())).Elem()
+	nextVal := reflect.ValueOf(next)
+	if !nextVal.Type().AssignableTo(slice.Type().Elem()) {
+		return
+	}
 	for i := 0; i < slice.Len(); i++ {
 		if slice.Index(i).Interface() == old {
-			slice.Index(i).Set(reflect.ValueOf(next))
+			slice.Index(i).Set(nextVal)
 			return
 		}
 	}

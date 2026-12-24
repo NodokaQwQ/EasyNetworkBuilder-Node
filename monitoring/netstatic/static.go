@@ -139,9 +139,16 @@ func loadFromFileLocked() error {
 	}
 	defer f.Close()
 
-	data, err := io.ReadAll(f)
+	const maxNetStaticFileBytes = 32 << 20
+	data, err := io.ReadAll(io.LimitReader(f, maxNetStaticFileBytes+1))
 	if err != nil {
 		return err
+	}
+	if len(data) > maxNetStaticFileBytes {
+		_ = os.Rename(SaveFilePath, SaveFilePath+".bak")
+		ensureInitLocked()
+		store.Config = configOrDefault(config)
+		return nil
 	}
 	if len(data) == 0 {
 		ensureInitLocked()

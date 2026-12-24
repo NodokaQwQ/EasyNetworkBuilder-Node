@@ -47,8 +47,12 @@ func countIPHelperTable(proc *syscall.LazyProc) (int, error) {
 		}
 		return 0, syscall.EINVAL
 	}
+	const maxIPHelperTableBytes = 64 << 20
 	if size < 4 {
 		return 0, nil
+	}
+	if size > maxIPHelperTableBytes {
+		return 0, syscall.ENOMEM
 	}
 	buf := make([]byte, size)
 	r1, _, e1 = proc.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)), 0)

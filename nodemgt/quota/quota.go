@@ -60,3 +60,18 @@ func (l *Ledger) Snapshot() map[string]int64 {
 	}
 	return out
 }
+
+func (l *Ledger) Prune(active map[string]struct{}) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for id := range l.used {
+		if _, keep := active[id]; !keep {
+			delete(l.used, id)
+		}
+	}
+	for id := range l.limit {
+		if _, keep := active[id]; !keep {
+			delete(l.limit, id)
+		}
+	}
+}

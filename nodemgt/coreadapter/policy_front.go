@@ -434,7 +434,11 @@ func (p *policyEngine) sync(users []UserSpec, denied map[string]struct{}) {
 	}
 	p.byLogin = map[string]UserSpec{}
 	p.byUUID = map[string]UserSpec{}
+	active := make(map[string]struct{}, len(users))
 	for _, u := range users {
+		if u.ID != "" {
+			active[u.ID] = struct{}{}
+		}
 		indexLoginNames(u, p.byLogin)
 		if id := vlessUUID(u); id != "" {
 			p.byUUID[strings.ToLower(id)] = u
@@ -442,6 +446,20 @@ func (p *policyEngine) sync(users []UserSpec, denied map[string]struct{}) {
 		effectiveUsed := u.UsedBytes + p.unackedBytesLocked(u.ID) + peerUnacked[u.ID]
 		p.quota.Configure(u.ID, u.QuotaBytes, effectiveUsed)
 		p.limit.Configure(u.ID, u.RateLimitBps)
+	}
+	for id := range p.clearedAt {
+		if _, ok := active[id]; !ok {
+			delete(p.clearedAt, id)
+		}
+	}
+	for id := range p.used {
+		if _, ok := active[id]; !ok && p.unackedBytesLocked(id) == 0 {
+			delete(p.used, id)
+			delete(p.acked, id)
+			if p.captured != nil {
+				delete(p.captured, id)
+			}
+		}
 	}
 }
 

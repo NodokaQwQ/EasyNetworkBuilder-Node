@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -13,6 +14,8 @@ import (
 	"github.com/NodokaQwQ/EasyNetworkBuilder-Node/dnsresolver"
 	"github.com/NodokaQwQ/EasyNetworkBuilder-Node/protocol/transport"
 )
+
+const maxV2HTTPResponseBytes = 8 << 20
 
 var httpJSONRPCGzipBlocked atomic.Bool
 
@@ -85,9 +88,12 @@ func doV2JSONRPC(ctx context.Context, payload []byte, timeout time.Duration, com
 		return 0, nil, err
 	}
 	defer resp.Body.Close()
-	respBody, err := io.ReadAll(resp.Body)
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, maxV2HTTPResponseBytes+1))
 	if err != nil {
 		return resp.StatusCode, nil, err
+	}
+	if len(respBody) > maxV2HTTPResponseBytes {
+		return resp.StatusCode, nil, fmt.Errorf("v2 rpc response exceeds %d bytes", maxV2HTTPResponseBytes)
 	}
 	return resp.StatusCode, respBody, nil
 }
