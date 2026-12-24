@@ -50,6 +50,9 @@ func PathForConfig(configFile string) string {
 		return filepath.Join(filepath.Dir(configFile), defaultFileName)
 	}
 	if exe, err := os.Executable(); err == nil {
+		if _, markerErr := os.Stat("/.enb-node-container"); markerErr == nil {
+			return filepath.Join("/app/nodemgt", defaultFileName)
+		}
 		return filepath.Join(filepath.Dir(exe), defaultFileName)
 	}
 	return defaultFileName

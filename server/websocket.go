@@ -159,7 +159,8 @@ func EstablishWebSocketConnection() {
 			if session.conn == nil {
 				continue
 			}
-			data := v2.BuildReportPayload(monitoring.GenerateReport())
+			ackIDs := snapshotV2AckEventIDs()
+			data := v2.BuildReportPayloadWithAck(monitoring.GenerateReport(), ackIDs)
 			if err := session.conn.WriteMessage(websocket.TextMessage, data); err != nil {
 				log.Println("Failed to send WebSocket message:", err)
 				session.drop("WebSocket write failed, reconnecting")
@@ -167,6 +168,8 @@ func EstablishWebSocketConnection() {
 				if session.dial() {
 					return
 				}
+			} else {
+				clearV2AckEventIDs(ackIDs)
 			}
 		case <-heartbeatTicker.C:
 			if session.conn == nil {

@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   validate-ref:
+    if: ${{ github.repository != 'NodokaQwQ/EasyNetworkBuilder-Node' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code

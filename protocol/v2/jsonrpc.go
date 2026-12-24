@@ -180,6 +180,10 @@ func BuildReportPayload(report []byte) []byte {
 	return NewNotification(MethodAgentReport, reportParams{Report: json.RawMessage(report)})
 }
 
+func BuildReportPayloadWithAck(report []byte, ackEventIDs []string) []byte {
+	return NewNotification(MethodAgentReport, reportParams{Report: json.RawMessage(report), AckEventIDs: ackEventIDs})
+}
+
 func BuildReportRequest(id interface{}, report []byte, ackEventIDs []string) []byte {
 	return NewRequest(id, MethodAgentReport, reportParams{Report: json.RawMessage(report), AckEventIDs: ackEventIDs})
 }

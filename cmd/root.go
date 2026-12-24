@@ -36,9 +36,10 @@ import (
 var flags = pkg_flags.GlobalConfig
 
 var RootCmd = &cobra.Command{
-	Use:   "node",
-	Short: "ENB Node",
-	Long:  `ENB Node — Easy Network Builder node agent`,
+	Use:     "node",
+	Short:   "ENB Node",
+	Long:    `ENB Node — Easy Network Builder node agent`,
+	Version: update.CurrentVersion,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := loadEffectiveConfig(cmd, flags); err != nil {
 			return err
@@ -89,6 +90,9 @@ var RootCmd = &cobra.Command{
 		}()
 
 		if flags.MonthRotate != 0 {
+			if _, err := os.Stat("/.enb-node-container"); err == nil {
+				netstatic.SaveFilePath = "/app/nodemgt/net_static.json"
+			}
 			err := netstatic.StartOrContinue()
 			if err != nil {
 				log.Println("Failed to start netstatic monitoring:", err)

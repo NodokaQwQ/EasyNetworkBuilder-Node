@@ -22,7 +22,7 @@ import (
 )
 
 var (
-	CurrentVersion string = "0.4.1"
+	CurrentVersion string = "0.4.2"
 	// Repo is the Plus agent GitHub release channel. Do not point at Lite-agent.
 	Repo string = "NodokaQwQ/EasyNetworkBuilder-Node"
 )

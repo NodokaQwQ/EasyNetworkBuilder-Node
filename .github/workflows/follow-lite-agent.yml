@@ -1,8 +1,6 @@
 name: Follow Lite-agent
 
 on:
-  schedule:
-    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       lite_agent_tag:
@@ -21,7 +19,8 @@ permissions:
 
 jobs:
   follow:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' }}
+    # Historical Plus release automation must never publish from the ENB fork.
+    if: ${{ github.repository != 'NodokaQwQ/EasyNetworkBuilder-Node' && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     outputs:
       plus_tag: ${{ steps.result.outputs.plus_tag }}

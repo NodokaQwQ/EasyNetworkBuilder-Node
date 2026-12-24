@@ -1,0 +1,9 @@
+.git
+.github
+head-repository
+**/__pycache__
+release.json
+release-api.json
+manifest.json
+image.json
+registry-error.txt
