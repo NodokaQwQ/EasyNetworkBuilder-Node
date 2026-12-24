@@ -54,7 +54,7 @@ jobs:
         with:
           repository: NodokaQwQ/EasyNetworkBuilder
           ref: master
-          token: ${{ secrets.ENB_HEAD_REPO_TOKEN }}
+           token: ${{ secrets.ENB_HEAD_REPO_TOKEN || github.token }}
           path: head-repository
 
       - name: Check Head compatibility before publishing
