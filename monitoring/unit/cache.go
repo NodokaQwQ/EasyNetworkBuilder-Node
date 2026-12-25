@@ -6,7 +6,7 @@ import (
 )
 
 const (
-	completePublicIPTTL   = 2 * time.Minute
+	completePublicIPTTL   = 24 * time.Hour
 	incompletePublicIPTTL = 30 * time.Second
 	nicIPCacheTTL         = 30 * time.Second
 )

@@ -104,7 +104,9 @@ chmod +x ./Lite-Plus-agent-linux-amd64
 - 支持独立远程终端、窗口尺寸同步、目录浏览、文件上传下载、文件与目录复制等远程管理能力。
 - 支持从 Lite 在线热更新可下发配置，并回报当前生效配置和应用结果。
 - 支持 Cloudflare Access Service Token；主连接、数据上报、任务结果和远程管理请求均可携带认证头。
-- 支持 v2 协议压缩、IPv4/IPv6 连接偏好、自定义 DNS、自定义上报 IP 和网卡筛选。
+- 支持 v2 协议压缩、IPv4/IPv6 连接偏好、自定义 DNS、公网 IP 自动探测（24 小时缓存，失败时回退上次成功值）和网卡筛选。
+
+Node `0.4.6` 起，公网 IPv4/IPv6 由 Node 自行探测并缓存 24 小时；探测失败时继续上报最后一次成功值，旧部署中遗留的 `AGENT_CUSTOM_IPV4` / `AGENT_CUSTOM_IPV6` 仅作为从未探测成功时的回退。
 
 ## 远程管理与安全
 
@@ -169,8 +171,8 @@ export AGENT_TOKEN="your-token"
 | `memory_include_cache` | `AGENT_MEMORY_INCLUDE_CACHE` | `--memory-include-cache` | 内存使用量包含缓存和缓冲区 |
 | `memory_report_raw_used` | `AGENT_MEMORY_REPORT_RAW_USED` | `--memory-exclude-bcf` | 使用排除 buffer/cache/free 的原始内存口径 |
 | `enable_gpu` | `AGENT_ENABLE_GPU` | `--gpu` | 启用详细 GPU 监控 |
-| `custom_ipv4` | `AGENT_CUSTOM_IPV4` | `--custom-ipv4` | 自定义上报 IPv4 地址 |
-| `custom_ipv6` | `AGENT_CUSTOM_IPV6` | `--custom-ipv6` | 自定义上报 IPv6 地址 |
+| `custom_ipv4` | `AGENT_CUSTOM_IPV4` | `--custom-ipv4` | 自定义回退 IPv4 地址（自动探测从未成功时使用） |
+| `custom_ipv6` | `AGENT_CUSTOM_IPV6` | `--custom-ipv6` | 自定义回退 IPv6 地址（自动探测从未成功时使用） |
 | `get_ip_addr_from_nic` | `AGENT_GET_IP_ADDR_FROM_NIC` | `--get-ip-addr-from-nic` | 从网卡获取上报 IP 地址 |
 | `auto_discovery_key` | `AGENT_AUTO_DISCOVERY_KEY` | `--auto-discovery` | 旧自动发现兼容字段；已有节点可继续上报，离线时重新配置部署。 |
 | `cf_access_client_id` | `AGENT_CF_ACCESS_CLIENT_ID` | `--cf-access-client-id` | Cloudflare Access Service Token Client ID |

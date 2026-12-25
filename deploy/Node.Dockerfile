@@ -1,7 +1,7 @@
 FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine3.23 AS build
 ARG TARGETOS
 ARG TARGETARCH
-ARG ENB_VERSION=0.4.5
+ARG ENB_VERSION=0.4.6
 ARG ENB_REVISION=unknown
 WORKDIR /src
 ENV GODEBUG=http2client=0 CGO_ENABLED=0
@@ -10,7 +10,7 @@ ENV GODEBUG=http2client=0 CGO_ENABLED=0
 COPY . ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags with_quic,with_utls -trimpath -ldflags="-s -w -X github.com/NodokaQwQ/EasyNetworkBuilder-Node/update.CurrentVersion=${ENB_VERSION} -X github.com/NodokaQwQ/EasyNetworkBuilder-Node/update.Repo=NodokaQwQ/EasyNetworkBuilder-Node" -o /out/node .
 FROM alpine:3.23
-ARG ENB_VERSION=0.4.5
+ARG ENB_VERSION=0.4.6
 ARG ENB_REVISION=unknown
 LABEL org.opencontainers.image.version=$ENB_VERSION org.opencontainers.image.revision=$ENB_REVISION org.opencontainers.image.source="https://github.com/NodokaQwQ/EasyNetworkBuilder-Node" org.opencontainers.image.licenses="GPL-3.0" io.enb.component="node" io.enb.node.line="gpl" io.enb.release.channel="stable"
 RUN apk add --no-cache ca-certificates tzdata docker-cli docker-cli-compose && touch /.enb-node-container

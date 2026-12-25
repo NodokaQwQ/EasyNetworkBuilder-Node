@@ -22,7 +22,7 @@ relicense third-party code.
 ```sh
 go test ./...
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags with_quic,with_utls -o Lite-Plus-agent-linux-amd64 ./
-docker build --build-arg ENB_VERSION=0.4.5 --build-arg ENB_REVISION=local .
+docker build --build-arg ENB_VERSION=0.4.6 --build-arg ENB_REVISION=local .
 ```
 
 Published images are immutable digest-pinned entries in the Head-owned

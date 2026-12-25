@@ -129,6 +129,8 @@ type publicIPPair struct {
 var (
 	publicIPCache ttlCache[publicIPPair]
 	nicIPCache    ttlCache[publicIPPair]
+	probeIPv4     = GetIPv4Address
+	probeIPv6     = GetIPv6Address
 )
 
 func GetIPAddress() (ipv4, ipv6 string, err error) {
@@ -140,22 +142,17 @@ func GetIPAddress() (ipv4, ipv6 string, err error) {
 		}
 	}
 
-	if flags.CustomIpv4 != "" {
+	// The Node probes its own public addresses. Custom addresses are only a
+	// fallback when detection has never succeeded, not a permanent override:
+	// deployments that still carry an old AGENT_CUSTOM_IPV6 value must pick up
+	// provider-side address rotations without a redeploy.
+	cached := lookupPublicIPCached()
+	ipv4, ipv6 = cached.v4, cached.v6
+	if ipv4 == "" {
 		ipv4 = flags.CustomIpv4
 	}
-	if flags.CustomIpv6 != "" {
-		ipv6 = flags.CustomIpv6
-	}
-	if ipv4 != "" && ipv6 != "" {
-		return ipv4, ipv6, nil
-	}
-
-	cached := lookupPublicIPCached()
-	if ipv4 == "" {
-		ipv4 = cached.v4
-	}
 	if ipv6 == "" {
-		ipv6 = cached.v6
+		ipv6 = flags.CustomIpv6
 	}
 	ipv4, ipv6 = clipToLocalStacks(ipv4, ipv6)
 	return ipv4, ipv6, nil
@@ -248,14 +245,46 @@ func lookupPublicIPCached() publicIPPair {
 	pair := lookupPublicIP()
 	merged := mergePublicIP(prev, pair)
 	if pair.v4 == "" && pair.v6 == "" {
+		// All probes failed: retain the last successfully cached addresses.
+		// Retry on the short incomplete interval instead of treating the
+		// fallback as a fresh 24-hour success.
+		if prev.v4 != "" || prev.v6 != "" {
+			storePublicIPCache(prev, incompletePublicIPTTL)
+		}
 		return merged
 	}
+	if probeMissedExpectedFamily(pair) {
+		// One family failed while the other may have changed. Serve the merged
+		// fallback value but retry that family soon rather than pinning it for 24h.
+		storePublicIPCache(merged, incompletePublicIPTTL)
+		return merged
+	}
+	storePublicIPCache(merged, 0)
+	return merged
+}
+
+func storePublicIPCache(pair publicIPPair, retryAfter time.Duration) {
+	now := time.Now()
+	at := now
+	if retryAfter > 0 {
+		duration := livePublicIPCacheDuration(pair)
+		if duration > retryAfter {
+			at = now.Add(retryAfter - duration)
+		}
+	}
 	publicIPCache.mu.Lock()
-	publicIPCache.val = merged
-	publicIPCache.at = time.Now()
+	publicIPCache.val = pair
+	publicIPCache.at = at
 	publicIPCache.ok = true
 	publicIPCache.mu.Unlock()
-	return merged
+}
+
+func probeMissedExpectedFamily(pair publicIPPair) bool {
+	have4, have6, ok := inspectLocalStacks()
+	if !ok {
+		have4, have6 = true, true
+	}
+	return (have4 && pair.v4 == "") || (have6 && pair.v6 == "")
 }
 
 func lookupPublicIP() publicIPPair {
@@ -265,15 +294,15 @@ func lookupPublicIP() publicIPPair {
 	}
 	var pair publicIPPair
 	var err error
-	if flags.CustomIpv4 == "" && have4 {
-		pair.v4, err = GetIPv4Address()
+	if have4 {
+		pair.v4, err = probeIPv4()
 		if err != nil {
 			log.Printf("Get IPV4 Error: %v", err)
 			pair.v4 = ""
 		}
 	}
-	if flags.CustomIpv6 == "" && have6 {
-		pair.v6, err = GetIPv6Address()
+	if have6 {
+		pair.v6, err = probeIPv6()
 		if err != nil {
 			log.Printf("Get IPV6 Error: %v", err)
 			pair.v6 = ""
